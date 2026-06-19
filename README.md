@@ -75,6 +75,36 @@ pip install langchain langgraph langchain-openai langchain-google-genai langchai
 
 Sau đó làm việc trực tiếp với `src/` và `data/` ở root repo.
 
+## Cấu hình Gemini live mode
+
+Offline deterministic mode vẫn là đường chạy chính cho test và benchmark để kết quả ổn định, không phụ thuộc API key. Nếu muốn chạy live bằng Gemini, tạo file `.env` ở root repo với nội dung:
+
+```bash
+LLM_PROVIDER=gemini
+LLM_MODEL=gemini-2.5-flash-lite
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+
+Chạy benchmark offline:
+
+```bash
+python src/benchmark.py
+```
+
+Chạy demo live Gemini:
+
+```bash
+PYTHONIOENCODING=utf-8 PYTHONPATH=src python src/live_demo.py
+```
+
+Trên PowerShell có thể set trước:
+
+```powershell
+$env:PYTHONIOENCODING="utf-8"
+$env:PYTHONPATH="src"
+python src/live_demo.py
+```
+
 Nếu các bạn là sinh viên:
 
 - làm bài trong `src/`

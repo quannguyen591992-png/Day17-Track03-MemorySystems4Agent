@@ -1,20 +1,15 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from model_provider import ProviderConfig
+from model_provider import ProviderConfig, normalize_provider
 
 
 @dataclass
 class LabConfig:
-    """Student TODO: define the shared configuration for the lab.
-
-    Hints:
-    - Keep paths for the repo root, dataset directory, and state directory.
-    - Add compact-memory settings such as threshold and number of messages to keep.
-    - Add provider settings for `openai`, `custom`, `gemini`, `anthropic`, `ollama`, and `openrouter`.
-    """
+    """Shared configuration for the memory systems lab."""
 
     base_dir: Path
     data_dir: Path
@@ -25,28 +20,60 @@ class LabConfig:
     judge_model: ProviderConfig
 
 
-def load_config(base_dir: Path | None = None) -> LabConfig:
-    """Student TODO: load environment variables and return a LabConfig.
+def _load_dotenv_if_available(root: Path) -> None:
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(root / ".env")
 
-    Pseudocode:
-    1. Resolve the repo root or default to the current file parent.
-    2. Optionally load values from `.env`.
-    3. Create `state/` if it does not exist.
-    4. Return a populated LabConfig instance.
-    """
+
+def _provider_config(prefix: str, default_provider: str, default_model: str) -> ProviderConfig:
+    provider = normalize_provider(os.getenv(f"{prefix}_PROVIDER") or os.getenv("LLM_PROVIDER") or default_provider)
+    model_name = os.getenv(f"{prefix}_MODEL") or os.getenv("LLM_MODEL") or default_model
+    temperature = float(os.getenv(f"{prefix}_TEMPERATURE") or os.getenv("LLM_TEMPERATURE") or "0")
+
+    api_key_map = {
+        "openai": os.getenv("OPENAI_API_KEY"),
+        "custom": os.getenv("CUSTOM_API_KEY") or os.getenv("OPENAI_API_KEY"),
+        "gemini": os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
+        "anthropic": os.getenv("ANTHROPIC_API_KEY"),
+        "ollama": None,
+        "openrouter": os.getenv("OPENROUTER_API_KEY"),
+    }
+    base_url_map = {
+        "custom": os.getenv("CUSTOM_BASE_URL"),
+        "ollama": os.getenv("OLLAMA_BASE_URL"),
+        "openrouter": os.getenv("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1",
+    }
+
+    return ProviderConfig(
+        provider=provider,
+        model_name=model_name,
+        temperature=temperature,
+        api_key=api_key_map.get(provider),
+        base_url=base_url_map.get(provider),
+    )
+
+
+def load_config(base_dir: Path | None = None) -> LabConfig:
+    """Load environment variables and return a complete lab config."""
 
     root = (base_dir or Path(__file__).resolve().parent.parent).resolve()
+    _load_dotenv_if_available(root)
 
-    # TODO: read env vars for one of the supported providers.
-    # Example knobs:
-    # - LLM_PROVIDER / LLM_MODEL
-    # - OPENAI_API_KEY
-    # - GEMINI_API_KEY
-    # - ANTHROPIC_API_KEY
-    # - OLLAMA_BASE_URL
-    # - OPENROUTER_API_KEY
-    # - CUSTOM_BASE_URL / CUSTOM_API_KEY
-    # TODO: create `root / "state"`.
-    # TODO: choose sensible defaults for compact memory.
+    state_dir = Path(os.getenv("LAB_STATE_DIR") or root / "state").resolve()
+    state_dir.mkdir(parents=True, exist_ok=True)
 
-    raise NotImplementedError("Students should implement load_config().")
+    provider = normalize_provider(os.getenv("LLM_PROVIDER") or "gemini")
+    default_model = os.getenv("LLM_MODEL") or "gemini-2.5-flash-lite"
+
+    return LabConfig(
+        base_dir=root,
+        data_dir=root / "data",
+        state_dir=state_dir,
+        compact_threshold_tokens=int(os.getenv("COMPACT_THRESHOLD_TOKENS") or "1200"),
+        compact_keep_messages=int(os.getenv("COMPACT_KEEP_MESSAGES") or "6"),
+        model=_provider_config("MODEL", provider, default_model),
+        judge_model=_provider_config("JUDGE", provider, os.getenv("JUDGE_MODEL") or default_model),
+    )

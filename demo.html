@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Day 17 Demo — Memory Systems for AI Agent</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(255, 255, 255, 0.08);
+      --panel-strong: rgba(255, 255, 255, 0.13);
+      --line: rgba(255, 255, 255, 0.16);
+      --text: #eef6ff;
+      --muted: #a9bdd7;
+      --cyan: #5eead4;
+      --blue: #60a5fa;
+      --violet: #a78bfa;
+      --pink: #f472b6;
+      --amber: #fbbf24;
+      --green: #86efac;
+      --red: #fca5a5;
+      --shadow: 0 24px 90px rgba(0,0,0,.45);
+      --radius: 28px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 12%, rgba(96,165,250,.34), transparent 34%),
+        radial-gradient(circle at 82% 8%, rgba(167,139,250,.28), transparent 30%),
+        radial-gradient(circle at 70% 72%, rgba(94,234,212,.18), transparent 34%),
+        linear-gradient(135deg, #07111f 0%, #0b1220 48%, #111827 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.75), transparent 85%);
+    }
+
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1180px, calc(100% - 36px)); margin: 0 auto; }
+
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(18px);
+      background: rgba(7, 17, 31, .68);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: -.03em; }
+    .logo {
+      width: 42px; height: 42px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--cyan), var(--blue), var(--violet));
+      box-shadow: 0 0 28px rgba(94,234,212,.38);
+      display: grid; place-items: center; color: #06111f;
+    }
+    .nav-links { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .nav-links a { color: var(--muted); font-size: 13px; padding: 9px 12px; border: 1px solid transparent; border-radius: 999px; }
+    .nav-links a:hover { color: var(--text); border-color: var(--line); background: rgba(255,255,255,.06); }
+
+    .hero { padding: 76px 0 44px; }
+    .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 34px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      color: var(--cyan); border: 1px solid rgba(94,234,212,.35);
+      background: rgba(94,234,212,.09); padding: 9px 14px; border-radius: 999px;
+      font-weight: 700; font-size: 13px;
+    }
+    h1 { font-size: clamp(44px, 7vw, 82px); line-height: .95; letter-spacing: -.075em; margin: 22px 0 18px; }
+    .gradient-text { background: linear-gradient(90deg, #fff, var(--cyan), var(--blue), var(--violet)); -webkit-background-clip: text; color: transparent; }
+    .lead { color: #c8d8ec; font-size: clamp(18px, 2vw, 22px); line-height: 1.65; max-width: 760px; margin: 0 0 28px; }
+    .actions { display: flex; gap: 14px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px;
+      font-weight: 800; display: inline-flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,.07); box-shadow: 0 10px 40px rgba(0,0,0,.18);
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--cyan), var(--blue)); color: #06111f; border-color: transparent; }
+    .btn:hover { transform: translateY(-2px); transition: .2s ease; }
+
+    .glass {
+      background: linear-gradient(180deg, var(--panel-strong), var(--panel));
+      border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+      backdrop-filter: blur(22px);
+    }
+    .terminal { padding: 20px; transform: rotate(1deg); }
+    .terminal-head { display: flex; gap: 8px; margin-bottom: 16px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .red { background: #fb7185; } .yellow { background: #facc15; } .green { background: #4ade80; }
+    pre { margin: 0; white-space: pre-wrap; color: #dbeafe; font-size: 14px; line-height: 1.65; }
+    .cmd { color: var(--cyan); } .ok { color: var(--green); } .warn { color: var(--amber); }
+
+    section { padding: 54px 0; }
+    .section-title { font-size: clamp(32px, 4vw, 52px); letter-spacing: -.055em; margin: 0 0 12px; }
+    .section-sub { color: var(--muted); line-height: 1.75; font-size: 17px; max-width: 860px; margin: 0 0 28px; }
+
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card { padding: 24px; border-radius: 24px; border: 1px solid var(--line); background: rgba(255,255,255,.075); }
+    .card h3 { margin: 14px 0 10px; font-size: 22px; letter-spacing: -.035em; }
+    .card p, .card li { color: var(--muted); line-height: 1.65; }
+    .icon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: rgba(94,234,212,.12); color: var(--cyan); font-size: 24px; }
+
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .agent { padding: 26px; position: relative; overflow: hidden; }
+    .agent::after { content: ""; position: absolute; width: 180px; height: 180px; right: -70px; top: -60px; border-radius: 50%; filter: blur(8px); opacity: .24; }
+    .baseline::after { background: var(--red); } .advanced::after { background: var(--cyan); }
+    .agent h3 { font-size: 28px; margin: 0 0 14px; letter-spacing: -.04em; }
+    .pill { display: inline-flex; padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; margin: 4px 6px 4px 0; border: 1px solid var(--line); background: rgba(255,255,255,.07); }
+    .baseline .pill { color: var(--red); } .advanced .pill { color: var(--cyan); }
+
+    .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: stretch; }
+    .step { padding: 18px; min-height: 154px; border-radius: 22px; border: 1px solid var(--line); background: rgba(255,255,255,.065); position: relative; }
+    .step-num { color: var(--cyan); font-weight: 900; font-size: 13px; }
+    .step h4 { margin: 8px 0; font-size: 18px; }
+    .step p { color: var(--muted); line-height: 1.55; margin: 0; font-size: 14px; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .metric { padding: 22px; border-radius: 24px; border: 1px solid var(--line); background: rgba(255,255,255,.075); }
+    .metric .value { font-size: 38px; font-weight: 950; letter-spacing: -.06em; margin: 4px 0; }
+    .metric .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; }
+    .metric.good .value { color: var(--green); } .metric.info .value { color: var(--cyan); } .metric.warn .value { color: var(--amber); }
+
+    .table-wrap { overflow-x: auto; border-radius: 24px; border: 1px solid var(--line); background: rgba(255,255,255,.06); }
+    table { width: 100%; border-collapse: collapse; min-width: 840px; }
+    th, td { padding: 16px; text-align: left; border-bottom: 1px solid var(--line); }
+    th { color: #dbeafe; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; background: rgba(255,255,255,.06); }
+    td { color: #d7e5f7; }
+    tr:last-child td { border-bottom: none; }
+    .tag { padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .tag.pass { background: rgba(134,239,172,.14); color: var(--green); }
+    .tag.fail { background: rgba(252,165,165,.14); color: var(--red); }
+
+    .demo-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 18px; }
+    .chat { padding: 22px; }
+    .bubble { padding: 14px 16px; border-radius: 18px; margin: 12px 0; line-height: 1.55; color: #e8f2ff; }
+    .user { background: rgba(96,165,250,.18); border: 1px solid rgba(96,165,250,.28); margin-left: 34px; }
+    .ai { background: rgba(94,234,212,.13); border: 1px solid rgba(94,234,212,.25); margin-right: 34px; }
+    .memory-file { padding: 22px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.65; }
+    .memory-file strong { color: var(--cyan); }
+
+    .rubric { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .rubric-item { padding: 18px; border-radius: 22px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+    .score { font-size: 26px; font-weight: 950; color: var(--cyan); }
+
+    .footer { padding: 42px 0 70px; color: var(--muted); text-align: center; }
+
+    @media (max-width: 980px) {
+      .hero-grid, .compare, .demo-grid { grid-template-columns: 1fr; }
+      .cards, .metrics { grid-template-columns: repeat(2, 1fr); }
+      .flow, .rubric { grid-template-columns: repeat(2, 1fr); }
+      .terminal { transform: none; }
+    }
+    @media (max-width: 640px) {
+      .cards, .metrics, .flow, .rubric { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top"><span class="logo">🧠</span><span>Day 17 Memory Lab</span></a>
+      <div class="nav-links">
+        <a href="#goals">Mục tiêu</a>
+        <a href="#agents">Agents</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#benchmark">Benchmark</a>
+        <a href="#rubric">Rubric</a>
+      </div>
+    </div>
+  </nav>
+
+  <header id="top" class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="badge">✨ Track 03 · Day 17 · Memory Systems for AI Agent</span>
+        <h1>Agent không chỉ trả lời tốt — <span class="gradient-text">mà còn nhớ đúng</span>.</h1>
+        <p class="lead">Demo trực quan cho bài lab so sánh Baseline Agent và Advanced Agent: short-term memory, persistent <b>User.md</b>, compact memory, benchmark token cost, cross-session recall và live Gemini.</p>
+        <div class="actions">
+          <a class="btn primary" href="#benchmark">Xem kết quả benchmark →</a>
+          <a class="btn" href="#demo">Xem luồng memory</a>
+        </div>
+      </div>
+      <div class="glass terminal">
+        <div class="terminal-head"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div>
+        <pre><span class="cmd">$ python -m pytest src/test_agents.py</span>
+<span class="ok">8 passed</span>
+
+<span class="cmd">$ python src/benchmark.py</span>
+Standard Benchmark      <span class="ok">Advanced recall 0.799</span>
+Long Context Stress    <span class="ok">Advanced recall 1.000</span>
+Compactions            <span class="warn">13 lần</span>
+
+<span class="cmd">$ python src/live_demo.py</span>
+Provider: gemini
+Model: gemini-2.5-flash-lite
+Live model ready: <span class="ok">True</span></pre>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="goals">
+      <div class="wrap">
+        <h2 class="section-title">Bài lab yêu cầu chứng minh điều gì?</h2>
+        <p class="section-sub">Không phải “nhớ càng nhiều càng tốt”, mà là thiết kế memory system biết phân loại thông tin, lưu đúng fact ổn định, nén hội thoại dài và đo được trade-off bằng benchmark.</p>
+        <div class="cards">
+          <article class="card"><div class="icon">🧵</div><h3>Short-term Memory</h3><p>Agent nhớ nội dung trong cùng một thread để trả lời follow-up gần.</p></article>
+          <article class="card"><div class="icon">📄</div><h3>Persistent User.md</h3><p>Advanced Agent lưu thông tin ổn định của user vào markdown key-value để recall qua session mới.</p></article>
+          <article class="card"><div class="icon">🗜️</div><h3>Compact Memory</h3><p>Khi hội thoại dài vượt ngưỡng token, hệ thống nén lịch sử cũ thành summary và giữ recent messages.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="agents">
+      <div class="wrap">
+        <h2 class="section-title">Hai agent được so sánh công bằng</h2>
+        <p class="section-sub">Cả hai chạy cùng dataset tiếng Việt. Baseline là mốc so sánh “ngây thơ”; Advanced là hệ thống memory production-like hơn.</p>
+        <div class="compare">
+          <article class="glass agent baseline">
+            <h3>Baseline Agent</h3>
+            <span class="pill">Within-thread only</span><span class="pill">No User.md</span><span class="pill">No compaction</span>
+            <ul>
+              <li>Nhớ được trong cùng thread.</li>
+              <li>Quên khi sang thread mới.</li>
+              <li>Prompt cost tăng theo lịch sử hội thoại.</li>
+              <li>Dùng làm baseline để đo cải thiện.</li>
+            </ul>
+          </article>
+          <article class="glass agent advanced">
+            <h3>Advanced Agent</h3>
+            <span class="pill">Short-term</span><span class="pill">User.md</span><span class="pill">Compact memory</span><span class="pill">Gemini live</span>
+            <ul>
+              <li>Trích facts ổn định từ user message.</li>
+              <li>Lưu profile bằng markdown key-value.</li>
+              <li>Xử lý correction: fact mới ghi đè fact cũ.</li>
+              <li>Nén context dài để giảm prompt tokens.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <div class="wrap">
+        <h2 class="section-title">Pipeline của Advanced Agent</h2>
+        <p class="section-sub">Luồng này thể hiện rõ các yêu cầu cốt lõi của lab: extract → persist → compact → retrieve → benchmark.</p>
+        <div class="flow">
+          <div class="step"><div class="step-num">01</div><h4>User message</h4><p>Nhận câu tiếng Việt có fact, preference hoặc correction.</p></div>
+          <div class="step"><div class="step-num">02</div><h4>Entity extraction</h4><p>Trích name, location, profession, style, interests.</p></div>
+          <div class="step"><div class="step-num">03</div><h4>User.md</h4><p>Lưu fact ổn định với metadata confidence và updated_at.</p></div>
+          <div class="step"><div class="step-num">04</div><h4>Compaction</h4><p>Nén history cũ khi token vượt threshold, giữ messages gần nhất.</p></div>
+          <div class="step"><div class="step-num">05</div><h4>Recall</h4><p>Sang thread mới vẫn trả lời đúng dựa trên persistent memory.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="wrap">
+        <h2 class="section-title">Demo trực quan: từ hội thoại thành memory</h2>
+        <p class="section-sub">Ví dụ này minh họa cách Advanced Agent ghi nhớ fact ổn định và ưu tiên correction mới hơn thông tin cũ.</p>
+        <div class="demo-grid">
+          <div class="glass chat">
+            <div class="bubble user">Mình tên là DũngCT, hiện ở Huế và đang làm backend engineer.</div>
+            <div class="bubble ai">Đã ghi nhận profile trong User.md.</div>
+            <div class="bubble user">Đính chính nhé: giờ mình chuyển sang MLOps engineer.</div>
+            <div class="bubble ai">Đã cập nhật nghề nghiệp mới và thay thế fact cũ.</div>
+            <div class="bubble user">Sang thread mới rồi, nhắc lại nghề hiện tại của mình?</div>
+            <div class="bubble ai">Nghề hiện tại của bạn là MLOps engineer.</div>
+          </div>
+          <div class="glass memory-file">
+            <strong># User Profile</strong><br><br>
+            <strong>## Metadata</strong><br>
+            - meta.updated_at: 2026-06-19T...Z<br>
+            - meta.confidence: heuristic-high<br>
+            - meta.decay_policy: latest-value-wins<br><br>
+            <strong>## Facts</strong><br>
+            - name: DũngCT<br>
+            - location: Huế<br>
+            - profession: MLOps engineer<br>
+            - response_style: ngắn gọn, bullet, ví dụ thực chiến<br>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmark">
+      <div class="wrap">
+        <h2 class="section-title">Benchmark chứng minh trade-off</h2>
+        <p class="section-sub">Kết quả offline deterministic mode giúp chấm bài ổn định. Live Gemini demo cũng đã sẵn sàng để trình diễn thêm.</p>
+        <div class="metrics">
+          <div class="metric good"><div class="label">Tests</div><div class="value">8/8</div><div>pytest passed</div></div>
+          <div class="metric info"><div class="label">Stress recall</div><div class="value">1.00</div><div>Advanced Agent</div></div>
+          <div class="metric warn"><div class="label">Compactions</div><div class="value">13</div><div>Long-context stress</div></div>
+          <div class="metric good"><div class="label">Prompt saving</div><div class="value">46%</div><div>Stress benchmark</div></div>
+        </div>
+        <br>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Suite</th><th>Agent</th><th>Agent tokens</th><th>Prompt tokens</th><th>Recall</th><th>Quality</th><th>Memory growth</th><th>Compactions</th></tr></thead>
+            <tbody>
+              <tr><td>Standard</td><td>Baseline</td><td>2045</td><td>16708</td><td><span class="tag fail">0.000</span></td><td>0.236</td><td>0</td><td>0</td></tr>
+              <tr><td>Standard</td><td>Advanced</td><td>4950</td><td>40506</td><td><span class="tag pass">0.799</span></td><td>0.849</td><td>476</td><td>0</td></tr>
+              <tr><td>Stress</td><td>Baseline</td><td>510</td><td>25100</td><td><span class="tag fail">0.000</span></td><td>0.235</td><td>0</td><td>0</td></tr>
+              <tr><td>Stress</td><td>Advanced</td><td>605</td><td>13459</td><td><span class="tag pass">1.000</span></td><td>1.000</td><td>386</td><td>13</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="rubric">
+      <div class="wrap">
+        <h2 class="section-title">Mapping trực tiếp với rubric 90–100</h2>
+        <p class="section-sub">Trang này giúp giảng viên thấy nhanh bài đã đáp ứng từng nhóm tiêu chí.</p>
+        <div class="rubric">
+          <div class="rubric-item"><div class="score">0–60</div><h3>Core implementation</h3><p>Baseline, Advanced, User.md, compact memory, dataset tiếng Việt.</p></div>
+          <div class="rubric-item"><div class="score">60–75</div><h3>Tests + benchmark</h3><p>Test User.md, compact trigger, cross-session recall, bảng đủ metric.</p></div>
+          <div class="rubric-item"><div class="score">75–90</div><h3>Stress analysis</h3><p>Standard + long-context benchmark, giải thích token cost và compaction.</p></div>
+          <div class="rubric-item"><div class="score">90–100</div><h3>Bonus</h3><p>Conflict handling, confidence threshold, entity extraction, memory decay nhẹ.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap glass card">
+        <h2 class="section-title">Cách demo nhanh trước giảng viên</h2>
+        <ol>
+          <li>Mở trang <b>demo.html</b> để giải thích tổng quan và rubric.</li>
+          <li>Chạy <b>python -m pytest src/test_agents.py</b> để chứng minh test pass.</li>
+          <li>Chạy <b>python src/benchmark.py</b> để show số liệu benchmark.</li>
+          <li>Chạy <b>python src/live_demo.py</b> với Gemini API key để show live LLM.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">Built for Day 17 · Memory Systems for AI Agent · Baseline vs Advanced · Gemini 2.5 Flash Lite</div>
+  </footer>
+</body>
+</html>
